@@ -53,6 +53,32 @@ class ScopeResourceBindingsTest {
         assertThat(ScopeResourceBindings.validFacts(facts("merchant", "S1"))).isFalse();
     }
 
+    @Test
+    void aiProjectsRequireAnExplicitCanonicalTenantProjectPair() {
+        String type = ScopeDtos.AI_INFRA_PROJECT_RESOURCE_TYPE;
+        for (Kind kind : Kind.values()) {
+            assertThat(ScopeResourceBindings.allows(type, kind))
+                    .isEqualTo(kind == Kind.SPECIFIED_RESOURCES);
+        }
+        for (String bad :
+                List.of("3", "lab:0", "lab:03", "Lab:1", "lab:2147483648", "lab:1:2", "lab:*")) {
+            assertThat(ScopeResourceBindings.validResourceId(type, bad)).as(bad).isFalse();
+        }
+        assertThat(ScopeResourceBindings.validResourceId(type, "lab-1:2147483647")).isTrue();
+        assertThat(
+                        ScopeResourceBindings.validFacts(
+                                new Facts(
+                                        "T1", type, "lab:3", 1, null, null, List.of(), null, null)))
+                .isTrue();
+        assertThat(
+                        ScopeResourceBindings.validFacts(
+                                new Facts(
+                                        "T1", type, "lab:3", 1, null, null, List.of(), "WH-A",
+                                        null)))
+                .isFalse();
+        assertThat(ScopeResourceBindings.supports("unknown_project")).isFalse();
+    }
+
     /** 仓库标识只作为真实资源ID；不能让门店字段或全企业范围扩大仓级权限。 */
     @Test
     void warehousesRequireExactResourceScopeWithoutStoreFacts() {

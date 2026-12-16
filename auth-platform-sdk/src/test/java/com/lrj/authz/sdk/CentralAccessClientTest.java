@@ -404,24 +404,29 @@ class CentralAccessClientTest {
                 .isInstanceOf(CentralAccessException.class);
     }
 
-    /** 真实HTTP边界只接受精确仓资源；旧门店/全企业响应不能被消费方解释为全仓。 */
     @Test
     void wmsWarehousePlanRejectsStoreAndTenantAllAndRechecksEveryRequest() throws Exception {
-        var wmsClient =
+        verifyExactPlan("wms", "wms.stock.read", "wms_warehouse", "WH-A");
+    }
+
+    @Test
+    void aiProjectPlanRejectsUnqualifiedIdsAndImplicitAll() throws Exception {
+        verifyExactPlan("ai-infra", "ai-infra.project.monitor", "ai_infra_project", "lab:3");
+    }
+
+    /** 精确资源授权不能通过门店或全租户条件放大。 */
+    private void verifyExactPlan(
+            String application, String capability, String resourceType, String resourceId)
+            throws Exception {
+        var scopeClient =
                 new CentralAccessClient(
                         "http://127.0.0.1:" + server.getAddress().getPort(),
                         "s".repeat(48),
-                        "wms",
+                        application,
                         "test",
                         Duration.ofSeconds(1),
                         Duration.ofSeconds(1));
-        var check =
-                new Check(
-                        tenant,
-                        1L,
-                        UUID.randomUUID().toString(),
-                        "wms.stock.read",
-                        "wms_warehouse");
+        var check = new Check(tenant, 1L, UUID.randomUUID().toString(), capability, resourceType);
         var context =
                 new AccessContext(
                         UUID.randomUUID().toString(),
@@ -430,9 +435,9 @@ class CentralAccessClientTest {
                         1,
                         1,
                         tenant,
-                        "wms",
+                        application,
                         "test",
-                        "wms-test",
+                        application + "-test",
                         "HUMAN",
                         UUID.randomUUID().toString());
         var allowed =
@@ -458,39 +463,46 @@ class CentralAccessClientTest {
                                         List.of(
                                                 new Clause(
                                                         Kind.SPECIFIED_RESOURCES,
-                                                        List.of("WH-A"),
+                                                        List.of(resourceId),
                                                         false)))));
         response.set(json.writeValueAsString(allowed));
         assertThat(
-                        wmsClient
+                        scopeClient
                                 .requireScope("same-user-token", check)
                                 .alternatives()
                                 .getFirst()
                                 .clauses()
                                 .getFirst()
                                 .values())
-                .containsExactly("WH-A");
+                .containsExactly(resourceId);
         var tree = (com.fasterxml.jackson.databind.node.ObjectNode) json.valueToTree(allowed);
         var clause =
                 (com.fasterxml.jackson.databind.node.ObjectNode)
                         tree.get("alternatives").get(0).get("clauses").get(0);
+        if (resourceType.equals("ai_infra_project")) {
+            clause.putArray("values").add("3");
+            response.set(tree.toString());
+            assertThatThrownBy(() -> scopeClient.requireScope("same-user-token", check))
+                    .isInstanceOf(CentralAccessException.class);
+            clause.putArray("values").add(resourceId);
+        }
         clause.put("kind", "SPECIFIED_STORES");
         response.set(tree.toString());
-        assertThatThrownBy(() -> wmsClient.requireScope("same-user-token", check))
+        assertThatThrownBy(() -> scopeClient.requireScope("same-user-token", check))
                 .isInstanceOf(CentralAccessException.class);
         clause.put("kind", "TENANT_ALL");
         clause.putArray("values");
         response.set(tree.toString());
-        assertThatThrownBy(() -> wmsClient.requireScope("same-user-token", check))
+        assertThatThrownBy(() -> scopeClient.requireScope("same-user-token", check))
                 .isInstanceOf(CentralAccessException.class);
         // 同一个旧令牌的下一次请求仍读当前结果，不能复用前一次ALLOW。
         tree.put("decision", "DENY");
         tree.putArray("alternatives");
         response.set(tree.toString());
-        assertThatThrownBy(() -> wmsClient.requireScope("same-user-token", check))
+        assertThatThrownBy(() -> scopeClient.requireScope("same-user-token", check))
                 .isInstanceOf(AccessDeniedException.class);
         status.set(503);
-        assertThatThrownBy(() -> wmsClient.requireScope("same-user-token", check))
+        assertThatThrownBy(() -> scopeClient.requireScope("same-user-token", check))
                 .isInstanceOf(CentralAccessException.class);
     }
 

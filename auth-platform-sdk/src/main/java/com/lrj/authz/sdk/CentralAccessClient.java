@@ -274,7 +274,12 @@ public final class CentralAccessClient {
                     throw unavailable();
                 if ((c.kind() == ScopeDtos.Kind.TENANT_ALL) != c.values().isEmpty()
                         || new HashSet<>(c.values()).size() != c.values().size()
-                        || c.values().stream().anyMatch(v -> !resourceId(v))) throw unavailable();
+                        || c.values().stream()
+                                .anyMatch(
+                                        v ->
+                                                !ScopeResourceBindings.validResourceId(
+                                                        request.resourceType(), v)))
+                    throw unavailable();
             }
             if (kinds.contains(ScopeDtos.Kind.TENANT_ALL) && kinds.size() != 1) throw unavailable();
         }
@@ -309,7 +314,8 @@ public final class CentralAccessClient {
         if (facts == null
                 || !request.tenantId().equals(facts.tenantId())
                 || !request.resourceType().equals(facts.resourceType())
-                || !resourceId(facts.resourceId())
+                || !ScopeResourceBindings.validResourceId(
+                        request.resourceType(), facts.resourceId())
                 || facts.resourceVersion() < 0)
             throw new IllegalArgumentException("invalid resource facts");
         var d =
@@ -507,10 +513,6 @@ public final class CentralAccessClient {
         } catch (RuntimeException failure) {
             throw unavailable();
         }
-    }
-
-    private static boolean resourceId(String value) {
-        return value != null && value.matches("[A-Za-z0-9_:/.-]{1,100}");
     }
 
     private <T> T post(String path, String user, Object request, Class<T> type) {

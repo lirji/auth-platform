@@ -214,12 +214,21 @@ class ReliableAuthorizationIT {
         return new Facts(f.p.tenantId(), "store", id, 1, null, null, List.of(), id, null);
     }
 
-    /** 真实PG与授权图验证：仓读写范围不可交叉放大，原上下文在撤权后不能续用。 */
     @Test
     void realWarehouseGrantsRemainScopedAndRevocationRejectsTheOriginalContext() {
+        verifyScopedGrants("wms_warehouse", "WH-A", "WH-B");
+    }
+
+    @Test
+    void aiProjectMembershipDoesNotAuthorizeAnotherTenantWithTheSameProjectNumber() {
+        verifyScopedGrants("ai_infra_project", "lab:3", "other:3");
+    }
+
+    /** 真实 PG 和授权图同时验证读写分离、跨租户拒绝及原上下文的撤权。 */
+    private void verifyScopedGrants(String type, String first, String secondId) {
         var original = fixture();
         String app = original.p.applicationId();
-        String read = app + ".warehouse.read", apply = app + ".warehouse.apply";
+        String read = app + ".resource.read", apply = app + ".resource.apply";
         runtime.catalog()
                 .publish(
                         original.login,
@@ -230,8 +239,8 @@ class ReliableAuthorizationIT {
                                 List.of(
                                         new Capability(app + ".read", "store", Risk.NORMAL),
                                                 new Capability(app + ".refund", "store", Risk.HIGH),
-                                        new Capability(read, "wms_warehouse", Risk.NORMAL),
-                                                new Capability(apply, "wms_warehouse", Risk.HIGH)),
+                                        new Capability(read, type, Risk.NORMAL),
+                                                new Capability(apply, type, Risk.HIGH)),
                                 List.of()),
                         id());
         var owner =
@@ -241,7 +250,7 @@ class ReliableAuthorizationIT {
                                 original.login.subject(),
                                 original.p.tenantId(),
                                 null);
-        var p = new Partition(original.p.tenantId(), app, "warehouse-test");
+        var p = new Partition(original.p.tenantId(), app, "scope-test");
         runtime.access()
                 .bootstrap(
                         p,
@@ -254,30 +263,30 @@ class ReliableAuthorizationIT {
                         id());
         var reader =
                 runtime.access()
-                        .createRole(original.login, p, id(), "warehouse-reader", 1, List.of(read));
+                        .createRole(original.login, p, id(), "resource-reader", 1, List.of(read));
         var writer =
                 runtime.access()
                         .createRole(
-                                original.login, p, id(), "warehouse-adjuster", 1, List.of(apply));
+                                original.login, p, id(), "resource-adjuster", 1, List.of(apply));
         runtime.access().enableStrict(original.login, p, id());
         var member = new Fixture(p, original.login, original.member, reader);
         var readRule =
                 new Rule(
                         1,
-                        "wms_warehouse",
+                        type,
                         List.of(
                                 new Clause(
                                         com.lrj.authz.protocol.ScopeDtos.Kind.SPECIFIED_RESOURCES,
-                                        List.of("WH-A", "WH-B"),
+                                        List.of(first, secondId),
                                         false)));
         var writeRule =
                 new Rule(
                         1,
-                        "wms_warehouse",
+                        type,
                         List.of(
                                 new Clause(
                                         com.lrj.authz.protocol.ScopeDtos.Kind.SPECIFIED_RESOURCES,
-                                        List.of("WH-A"),
+                                        List.of(first),
                                         false)));
         runtime.access()
                 .grantScoped(
@@ -316,7 +325,7 @@ class ReliableAuthorizationIT {
                                                 writer.id(),
                                                 new Rule(
                                                         1,
-                                                        "wms_warehouse",
+                                                        type,
                                                         List.of(
                                                                 new Clause(
                                                                         com.lrj.authz.protocol
@@ -331,28 +340,8 @@ class ReliableAuthorizationIT {
         project(member);
         var c = context(member);
         var auth = second.reliableAuthorization(graph);
-        var a =
-                new Facts(
-                        p.tenantId(),
-                        "wms_warehouse",
-                        "WH-A",
-                        1,
-                        null,
-                        null,
-                        List.of(),
-                        null,
-                        null);
-        var b =
-                new Facts(
-                        p.tenantId(),
-                        "wms_warehouse",
-                        "WH-B",
-                        1,
-                        null,
-                        null,
-                        List.of(),
-                        null,
-                        null);
+        var a = new Facts(p.tenantId(), type, first, 1, null, null, List.of(), null, null);
+        var b = new Facts(p.tenantId(), type, secondId, 1, null, null, List.of(), null, null);
         assertThat(auth.allowed(c, read, b)).isTrue();
         assertThat(auth.allowed(c, apply, a)).isTrue();
         assertThat(auth.allowed(c, apply, b)).isFalse();
@@ -360,16 +349,7 @@ class ReliableAuthorizationIT {
                         auth.allowed(
                                 c,
                                 read,
-                                new Facts(
-                                        id(),
-                                        "wms_warehouse",
-                                        "WH-A",
-                                        1,
-                                        null,
-                                        null,
-                                        List.of(),
-                                        null,
-                                        null)))
+                                new Facts(id(), type, first, 1, null, null, List.of(), null, null)))
                 .isFalse();
         runtime.access().revoke(original.login, p, id(), granted.id(), 1);
         assertThatThrownBy(() -> auth.allowed(c, apply, a)).hasMessage("AUTHZ_STATE_NOT_READY");

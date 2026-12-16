@@ -36,6 +36,7 @@ public final class ScopeResourceBindings {
         return type != null
                 && (storeBound(type)
                         || ScopeDtos.MERCHANT_RESOURCE_TYPE.equals(type)
+                        || ScopeDtos.AI_INFRA_PROJECT_RESOURCE_TYPE.equals(type)
                         || ScopeDtos.WMS_WAREHOUSE_RESOURCE_TYPE.equals(type)
                         || TENANT_ONLY.contains(type));
     }
@@ -44,7 +45,8 @@ public final class ScopeResourceBindings {
     public static boolean allows(String type, Kind kind) {
         if (!supports(type) || kind == null) return false;
         // 精确登记仓库集合，防止旧角色隐式取得将来新增仓库；门店范围不能被解释为仓范围。
-        if (ScopeDtos.WMS_WAREHOUSE_RESOURCE_TYPE.equals(type))
+        if (ScopeDtos.WMS_WAREHOUSE_RESOURCE_TYPE.equals(type)
+                || ScopeDtos.AI_INFRA_PROJECT_RESOURCE_TYPE.equals(type))
             return kind == Kind.SPECIFIED_RESOURCES;
         if (kind == Kind.TENANT_ALL) return true;
         if (kind == Kind.SPECIFIED_RESOURCES)
@@ -56,7 +58,7 @@ public final class ScopeResourceBindings {
     public static boolean validFacts(Facts facts) {
         if (facts == null
                 || !supports(facts.resourceType())
-                || !resourceId(facts.resourceId())
+                || !validResourceId(facts.resourceType(), facts.resourceId())
                 || facts.resourceVersion() < 0
                 || facts.ownerPrincipalId() != null
                 || facts.departmentId() != null
@@ -81,6 +83,13 @@ public final class ScopeResourceBindings {
     private static boolean storeBound(String type) {
         return ScopeDtos.STORE_RESOURCE_TYPE.equals(type)
                 || ScopeDtos.PRODUCT_RESOURCE_TYPE.equals(type);
+    }
+
+    /** 写入授权、SDK 消费和资源事实共用同一规范，拒绝裸项目号、前导零和越界编号。 */
+    public static boolean validResourceId(String type, String value) {
+        if (!ScopeDtos.AI_INFRA_PROJECT_RESOURCE_TYPE.equals(type)) return resourceId(value);
+        if (value == null || !value.matches("[a-z][a-z0-9-]{1,31}:[1-9][0-9]{0,9}")) return false;
+        return Long.parseLong(value.substring(value.indexOf(':') + 1)) <= Integer.MAX_VALUE;
     }
 
     private static boolean resourceId(String value) {

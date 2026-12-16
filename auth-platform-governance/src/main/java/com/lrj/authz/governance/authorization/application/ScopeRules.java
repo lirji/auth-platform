@@ -52,8 +52,7 @@ public final class ScopeRules {
             if (emptyRequired != c.values().isEmpty()) throw invalid();
             var values = new TreeSet<String>();
             for (String value : c.values()) {
-                if (value == null
-                        || !value.matches("[A-Za-z0-9_:/.-]{1,100}")
+                if (!ScopeResourceBindings.validResourceId(input.resourceType(), value)
                         || !values.add(value)) throw invalid();
             }
             if (!ScopeResourceBindings.allows(input.resourceType(), c.kind()))

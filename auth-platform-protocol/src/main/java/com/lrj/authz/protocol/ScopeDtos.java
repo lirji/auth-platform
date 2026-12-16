@@ -60,6 +60,9 @@ public final class ScopeDtos {
     public static final String COMMERCE_TENANT_RESOURCE_TYPE = "commerce_tenant";
     public static final String COMMERCE_RUNTIME_RESOURCE_TYPE = "commerce_runtime";
 
+    /** 推理控制台项目以本地租户代码和正整数项目编号联合定位。 */
+    public static final String AI_INFRA_PROJECT_RESOURCE_TYPE = "ai_infra_project";
+
     /** 仓库是WMS自己的资源，不复用电商门店归属字段。 */
     public static final String WMS_WAREHOUSE_RESOURCE_TYPE = "wms_warehouse";
 
