@@ -1,5 +1,7 @@
 # 本地授权管理 Docker Runtime
 
+[auth-platform](../../README.md) · [中文首页](../../README_CN.md)
+
 本配置将已有 auth-console、auth-platform-admin 和 ReliableProjectionCli 接入原 `deploy/docker-compose.yml` 的 `governance` profile。入口为 `http://localhost:5273/governance`，提供组织/应用选择、角色版本、成员授权、范围、投影状态和审计。使用真实数据库和认证，不在页面内写入示例数据。
 
 2026-10-03 获授权更新后，本机三个治理应用运行 `rev-fd6bf5911981`，均 healthy；治理库已受控升级至 V36。菜单／角色治理、人员核对和人工复核页面已部署，原 v2 目录和授权保持。实际验收、不可变镜像、备份及回退边界见[部署结果](../../docs/deployment/menu-role-governance-docker-20261003.md)。

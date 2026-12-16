@@ -1,6 +1,10 @@
-# 治理身份模块
+# auth-platform-governance
 
-P1-01 当前实现：Principal/LoginIdentity/Tenant/Membership/旧身份映射/幂等命令/追加审计。权威为专用 PostgreSQL 16 `auth_governance` schema。模型/错误/安全边界见 [P1 契约](../docs/design/oa-auth-unification/CONTRACTS_P1.md)，精确依赖见 [技术选择](../docs/design/oa-auth-unification/TECH_SELECTION.md)。这是库和受控 CLI，不增加服务，不自动创建平台管理员，不发业务角色。
+[auth-platform](../README.md) · [中文首页](../README_CN.md)
+
+本模块为 admin 与 server 提供治理持久化和受控命令。[治理运行环境](../deploy/governance/README.md)另行配置。以下记录聚焦身份基础。
+
+P1-01 涵盖 Principal/LoginIdentity/Tenant/Membership/旧身份映射/幂等命令/追加审计。权威为专用 PostgreSQL 16 `auth_governance` schema。模型/错误/安全边界见 [P1 契约](../docs/design/oa-auth-unification/CONTRACTS_P1.md)，精确依赖见 [技术选择](../docs/design/oa-auth-unification/TECH_SELECTION.md)。这是库和受控 CLI，不增加服务，不自动创建平台管理员，不发业务角色。
 
 ## 隔离集成验证
 

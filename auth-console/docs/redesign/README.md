@@ -1,5 +1,7 @@
 # auth-console 布局/视觉重设计 · 文档索引
 
+[auth-platform](../../../README.md) · [中文首页](../../../README_CN.md)
+
 本目录记录 2026-07-14 对 **auth-console(统一权限平台管控台)** 的一次**布局与视觉重设计**。
 这是**呈现层重设计,不是功能重写**:业务逻辑、API 层(`api/authz.ts`)、鉴权(`auth/*`)、
 数据 hooks、Zustand store、路由、`domain/lexicon.ts` 全部保留不变(见「零变更约束」)。

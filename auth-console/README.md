@@ -1,8 +1,10 @@
 # auth-console
 
-统一权限平台管控台(**授权侧**:关系/授予/权限调试)。React18 + Vite + TS + Ant Design + React Query + oidc-client-ts(登录走 Casdoor)。
+[auth-platform](../README.md) · [中文首页](../README_CN.md)
 
-> 身份/组织/用户/组的增删由 **Casdoor 自带控制台**(:8000)负责;auth-console 只做授权(SpiceDB 关系/授予/判定)。完整设计见 `PLAN.md`。
+授权管控台使用 React 18、Vite、TypeScript 和 Ant Design，通过 Casdoor 登录。访问 `/governance` 管理角色、成员授权和申请，访问 `/w/{id}` 调试工作区关系与权限。
+
+> 身份/组织/用户/组的增删由 **Casdoor 自带控制台**(:8000)负责;治理环境见 [Docker 配置](../deploy/governance/README.md)，工作区设计见 [PLAN.md](PLAN.md)。
 
 ## 文档
 
@@ -22,13 +24,15 @@
 
 ## 开发
 
+在本目录运行。请先确认 Docker 治理控制台未占用 5273 端口。
+
 ```bash
 pnpm install
 pnpm dev        # http://localhost:5273  (/admin 同源反代到 auth-platform-admin :8201,免 CORS)
 pnpm build      # tsc 类型检查 + vite 打包 → dist/
 ```
 
-前置:`auth-platform-admin`(:8201)在跑;Casdoor(:8000) 用 `bash deploy/auth-console-provision.sh` 开通独立应用 `auth-console`（client_id 写入 `.env.local`）。能力门户入口为 `/login?returnTo=%2F`，健康检查 `/healthz`。登录后 `built-in/admin`（组 `authz-admin`）会看到知识库 / 推荐系统 / 智能风控三个工作区；点进后 URL 为 `/w/{id}/...`，请求头 `X-Authz-Workspace` 指向对应 SpiceDB。详见 [`docs/design/auth-workspaces.md`](../docs/design/auth-workspaces.md)。
+前置:`auth-platform-admin`(:8201)在跑;Casdoor(:8000) 从仓库根目录用 `bash deploy/auth-console-provision.sh` 开通独立应用 `auth-console`（client_id 写入 `.env.local`）。当前门户入口为 `/governance`，工作区登录可用 `/login?returnTo=%2F`，健康检查 `/healthz`。登录后 `built-in/admin`（组 `authz-admin`）会看到知识库 / 推荐系统 / 智能风控三个工作区；点进后 URL 为 `/w/{id}/...`，请求头 `X-Authz-Workspace` 指向对应 SpiceDB。详见 [`docs/design/auth-workspaces.md`](../docs/design/auth-workspaces.md)。
 
 ## 配置(`.env.local`,见 `.env.example`)
 

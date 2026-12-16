@@ -1,14 +1,18 @@
 # project-portal
 
-公开、免登录的统一能力门户。页面只读取同源 `/config/catalog.json`，不会请求 Casdoor、auth-platform-admin 或目标项目业务 API；点击项目后直接进入目标项目，由目标项目独立管理登录与业务权限。
+[auth-platform](../README.md) · [中文首页](../README_CN.md)
+
+公开、免登录的统一能力门户。页面读取同源 `/config/catalog.json`，并按配置探测目标应用的健康端点；点击项目后直接进入目标项目，由目标项目独立管理登录与业务权限。
 
 ## 开发与验证
 
+在本目录使用 Node.js 22.6+ 和 pnpm 9.15.9。开发服务占用终端，测试和构建可在另一个终端执行。
+
 ```bash
-corepack pnpm install
-corepack pnpm dev       # http://localhost:5274
-corepack pnpm test:run
-corepack pnpm build
+pnpm install --frozen-lockfile
+pnpm dev       # http://localhost:5274
+pnpm test:run
+pnpm build
 ```
 
 本地默认目录在 `public/config/catalog.json`。所有本地入口端口以 `../deploy/platform-ports.env` 为唯一来源；修改注册表后运行 `../deploy/platform-ports.sh sync` 自动更新 catalog 并校验各项目 Compose，禁止手工维护两份端口。登录组织、账号与业务租户见 [`../docs/本地Casdoor账号.md`](../docs/本地Casdoor账号.md)。对账 / 权益 / 营销 / 风控 / 流程走 Casdoor 组织名；权限控制台、交易中心、WMS 与 OA 为独立应用。权限控制台入口为 `http://localhost:5273/governance`，由 Docker 治理控制台提供；交易中心运营台由 Vite `:4180` 提供；WMS 走 Docker 控制台 `:18180`；OA 走 Docker 控制台 `:8404/login`。
@@ -25,7 +29,7 @@ corepack pnpm build
 
 ## 运行时目录
 
-生产镜像不烘焙真实域名。复制 `config/catalog.example.json`，填入浏览器可达的 HTTPS launch URL，然后挂载到容器：
+以下 Docker 命令从仓库根目录执行。生产镜像不烘焙真实域名。将 `project-portal/config/catalog.example.json` 复制为 `project-portal/config/catalog.prod.json`，填入浏览器可达的 HTTPS launch URL，然后挂载到容器：
 
 ```bash
 docker build -t auth-platform/project-portal ./project-portal
