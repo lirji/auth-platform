@@ -1,0 +1,81 @@
+--- a/controllers/types.go
++++ b/controllers/types.go
+@@ -25,0 +26 @@
++	RedirectURI         string `json:"redirect_uri"`
+--- a/controllers/token.go
++++ b/controllers/token.go
+@@ -222,0 +223 @@
++	redirectURI := c.Ctx.Input.Query("redirect_uri")
+@@ -261,0 +263,3 @@
++			}
++			if redirectURI == "" {
++				redirectURI = tokenRequest.RedirectURI
+@@ -390 +394 @@
+-	token, err := object.GetOAuthToken(grantType, clientId, clientSecret, code, verifier, scope, nonce, username, password, host, refreshToken, tag, avatar, c.GetAcceptLanguage(), subjectToken, subjectTokenType, assertion, clientAssertion, clientAssertionType, audience, resource, dpopProof, util.GetClientIpFromRequest(c.Ctx.Request))
++	token, err := object.GetOAuthToken(grantType, clientId, clientSecret, code, verifier, redirectURI, scope, nonce, username, password, host, refreshToken, tag, avatar, c.GetAcceptLanguage(), subjectToken, subjectTokenType, assertion, clientAssertion, clientAssertionType, audience, resource, dpopProof, util.GetClientIpFromRequest(c.Ctx.Request))
+--- a/service/oauth.go
++++ b/service/oauth.go
+@@ -71 +71 @@
+-	token, tokenError, err := object.GetAuthorizationCodeToken(application, application.ClientSecret, code, "", "")
++	token, tokenError, err := object.GetAuthorizationCodeToken(application, application.ClientSecret, code, "", fmt.Sprintf("%s://%s/caswaf-handler", getScheme(r), r.Host), "")
+--- a/object/token.go
++++ b/object/token.go
+@@ -45,0 +46 @@
++	CodeRedirectURI  string `xorm:"text" json:"-"`
+--- a/object/token_oauth.go
++++ b/object/token_oauth.go
+@@ -26 +26 @@
+-func GetOAuthToken(grantType string, clientId string, clientSecret string, code string, verifier string, scope string, nonce string, username string, password string, host string, refreshToken string, tag string, avatar string, lang string, subjectToken string, subjectTokenType string, assertion string, clientAssertion string, clientAssertionType string, audience string, resource string, dpopProof string, clientIp string) (interface{}, error) {
++func GetOAuthToken(grantType string, clientId string, clientSecret string, code string, verifier string, redirectURI string, scope string, nonce string, username string, password string, host string, refreshToken string, tag string, avatar string, lang string, subjectToken string, subjectTokenType string, assertion string, clientAssertion string, clientAssertionType string, audience string, resource string, dpopProof string, clientIp string) (interface{}, error) {
+@@ -86 +86 @@
+-		token, tokenError, err = GetAuthorizationCodeToken(application, clientSecret, code, verifier, resource)
++		token, tokenError, err = GetAuthorizationCodeToken(application, clientSecret, code, verifier, redirectURI, resource)
+@@ -154 +154 @@
+-func GetAuthorizationCodeToken(application *Application, clientSecret string, code string, verifier string, resource string) (*Token, *TokenError, error) {
++func GetAuthorizationCodeToken(application *Application, clientSecret string, code string, verifier string, redirectURI string, resource string) (*Token, *TokenError, error) {
+@@ -196,0 +197,5 @@
++	// 只接受授权时记录的原始回调地址。升级前签发且没有绑定的授权码必须重新登录。
++	if token.CodeRedirectURI == "" || redirectURI != token.CodeRedirectURI {
++		return nil, &TokenError{Error: InvalidGrant, ErrorDescription: "redirect_uri mismatch"}, nil
++	}
++
+--- a/object/token_oauth_util.go
++++ b/object/token_oauth_util.go
+@@ -389,18 +389,19 @@
+-		Owner:         application.Owner,
+-		Name:          tokenName,
+-		CreatedTime:   util.GetCurrentTime(),
+-		Application:   application.Name,
+-		Organization:  user.Owner,
+-		User:          user.Name,
+-		Code:          util.GenerateClientId(),
+-		AccessToken:   accessToken,
+-		RefreshToken:  refreshToken,
+-		IdToken:       idToken,
+-		ExpiresIn:     int(application.ExpireInHours * float64(hourSeconds)),
+-		Scope:         scope,
+-		TokenType:     "Bearer",
+-		CodeChallenge: challenge,
+-		CodeIsUsed:    false,
+-		CodeExpireIn:  time.Now().Add(time.Minute * 5).Unix(),
+-		Resource:      resource,
+-		SessionId:     sessionId,
++		Owner:           application.Owner,
++		Name:            tokenName,
++		CreatedTime:     util.GetCurrentTime(),
++		Application:     application.Name,
++		Organization:    user.Owner,
++		User:            user.Name,
++		Code:            util.GenerateClientId(),
++		AccessToken:     accessToken,
++		RefreshToken:    refreshToken,
++		IdToken:         idToken,
++		ExpiresIn:       int(application.ExpireInHours * float64(hourSeconds)),
++		Scope:           scope,
++		TokenType:       "Bearer",
++		CodeRedirectURI: redirectUri,
++		CodeChallenge:   challenge,
++		CodeIsUsed:      false,
++		CodeExpireIn:    time.Now().Add(time.Minute * 5).Unix(),
++		Resource:        resource,
++		SessionId:       sessionId,

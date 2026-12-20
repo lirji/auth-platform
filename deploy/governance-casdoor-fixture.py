@@ -50,7 +50,10 @@ def request(path, data=None, authorization=None, form=False, allow_error=False):
             result = json.load(response)
     except urllib.error.HTTPError as failure:
         if allow_error:
-            return {'http_status': failure.code, 'rejected': True}
+            # 依赖故障、路由不存在等均不能当作授权码边界验证通过。
+            if failure.code not in (400, 401):
+                raise RuntimeError('unexpected token endpoint status') from None
+            return json.load(failure)
         raise RuntimeError('fixture request failed: ' + path.split('?')[0]) from None
     if not allow_error and (result.get('status') == 'error' or result.get('error')):
         raise RuntimeError('fixture operation failed: ' + path.split('?')[0])
@@ -196,7 +199,7 @@ def main():
                 raise RuntimeError('first code exchange failed')
         result = exchange(client, code, secrets.token_urlsafe(48) if defect == 'wrong-verifier' else verifier,
                           REDIRECT + '?unexpected=1' if defect == 'wrong-redirect' else REDIRECT, allow_error=True)
-        rejected = not result.get('access_token') and bool(result.get('rejected') or result.get('error') or result.get('status') == 'error')
+        rejected = not result.get('access_token') and result.get('error') == 'invalid_grant'
         flow.append({'defect': defect, 'rejected': rejected})
     (directory / 'code-flow-probe.json').write_text(json.dumps(flow, indent=2) + '\n')
     print(json.dumps(flow, indent=2))

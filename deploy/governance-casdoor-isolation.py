@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """启动固定摘要的 Casdoor 验证实例，专用库和回环端口；不升级共享实例。"""
 import base64
+import hashlib
 import argparse
 import json
 import os
@@ -69,14 +70,26 @@ def sql(database, statement):
 
 
 def main():
-    global POSTGRES_CONTAINER, BASE
+    global POSTGRES_CONTAINER, BASE, IMAGE
     parser = argparse.ArgumentParser()
     parser.add_argument('--directory', default='.local/governance')
     parser.add_argument('--postgres-container', default=POSTGRES_CONTAINER)
     parser.add_argument('--postgres-host', default='dev-infra-postgres16-1')
     parser.add_argument('--network', default='dev-infra')
     parser.add_argument('--port', type=int, choices=[18090, 18093, 18094], default=18090)
+    parser.add_argument('--callback-image', help='仅接受本地回调修复构建的完整镜像 ID')
     args = parser.parse_args()
+    revision = None
+    if args.callback_image is not None:
+        if not re.fullmatch(r'sha256:[a-f0-9]{64}', args.callback_image) or args.port != 18090:
+            raise RuntimeError('invalid callback image or isolated port')
+        patch = Path(__file__).resolve().parent / 'casdoor/redirect-uri.patch'
+        revision = 'nexus-u1-' + hashlib.sha256(patch.read_bytes()).hexdigest()
+        label = command(['docker', 'image', 'inspect', '--format',
+                         '{{index .Config.Labels "ai.nexus.casdoor.revision"}}', args.callback_image])
+        if label != revision:
+            raise RuntimeError('callback image does not match patch')
+        IMAGE = args.callback_image
     POSTGRES_CONTAINER = args.postgres_container
     BASE = 'http://localhost:' + str(args.port)
     if not re.fullmatch(r'[a-zA-Z0-9_.-]+', args.postgres_host):
@@ -150,7 +163,9 @@ isDemoMode = false
     version = metadata.get('data', {}).get('version')
     if version != 'v4.11.0':
         raise RuntimeError('immutable image version mismatch; keep isolated for review')
-    facts = {'result': 'PASS', 'image': IMAGE, 'version': version, 'base': BASE, 'container': container,
+    if revision and metadata['data'].get('commitId') != revision:
+        raise RuntimeError('callback server does not match patch')
+    facts = {'revision': revision, 'result': 'PASS', 'image': IMAGE, 'version': version, 'base': BASE, 'container': container,
              'database': name, 'shared_instance_modified': False, 'credentials': 'management-client.json (0600)'}
     (directory / 'runtime-result.json').write_text(json.dumps(facts, indent=2) + '\n')
     print(json.dumps(facts, indent=2))

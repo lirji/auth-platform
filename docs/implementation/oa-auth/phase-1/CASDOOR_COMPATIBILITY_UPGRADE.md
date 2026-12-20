@@ -61,3 +61,13 @@ python3 deploy/governance-casdoor-fixture.py --base http://localhost:18090 --pha
 ## 当前结论
 
 候选解决了 Access/ID Token 混用，可在隔离环境验证新后端身份能力；共享替换仍 HOLD。U1/U2/U3/U4 未全部完成，不把本报告写成升级完成或生产就绪。P1-03 等后端片继续使用隔离候选；正式切换前保持新入口默认关闭。
+
+## 2026-12-20 U1 回调绑定修复候选
+
+历史 FAIL 适用于原镜像。隔离候选基于 [v4.11.0](https://github.com/casdoor/casdoor/releases/tag/v4.11.0) 的源码和原有前端，按 [RFC 6749 §4.1.3](https://www.rfc-editor.org/rfc/rfc6749#section-4.1.3) 比较授权与兑换时的回调地址。补丁由本项目维护，未提交上游。
+
+- deploy/casdoor/redirect-uri.patch 在签发授权码时保存已经校验的回调地址，兑换时对解析出的字符串做完整相等比较。表单和 JSON 传入同一校验路径。内部 CasWAF 回调沿用签发时的地址构造规则。缺失或不匹配返回 invalid_grant。新字段 CodeRedirectURI 不参与 JSON 输出。旧库需新增 token 表文本列，旧授权码无法补齐绑定，升级前须等待过期并重新发起登录。
+- deploy/casdoor/build-callback-image.sh 校验上游源码归档 SHA-256，在临时目录构建 Linux 服务，保留基础镜像运行用户和前端。要求 Go 1.25.8 或兼容版本、Docker、curl、patch 和 shasum。构建只输出本地镜像 ID。版本字段保留基线，commitId 使用 nexus-u1- 加补丁摘要。版本字段单独不能证明修复。仅在可信机器构建，不接受外部来源镜像冒充补丁。
+- 本次 arm64 验证的补丁摘要为 7071e1477a573705ed68a58290daaa8fa112c9f9169a66fe10f3f4799915f182，本地镜像 ID 为 sha256:81d7e827515d072bf65173cca44584efb19b7dbe00781d9edf8e0b6447064601。每次重建以实际输出为准。
+- 使用新建的隔离库与网络，给原 governance-casdoor-isolation.py 命令增加 --callback-image 参数并传入完整 ID。工具同时验证镜像标签和运行中 commitId。governance-casdoor-fixture.py 的 --phase code-flow 在 18090 使用独立授权码验证错误回调、错误 S256 verifier 和重放，三项均得到 invalid_grant。禁止将网络错误、HTTP 5xx 或仅 tokens 阶段计入成功。
+- 不设置 --callback-image 仍按历史镜像运行。候选仅在隔离库验证，不切换共享服务。回滚时停止并移除专用环境，保留原共享实例及数据。共享切换前仍需旧库副本迁移和恢复、其他客户端兼容性、最小权限凭据及 U2–U5 验收。
